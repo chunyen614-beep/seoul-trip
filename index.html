@@ -326,6 +326,10 @@ textarea.in{min-height:96px;resize:vertical}
 .fl-pax{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}.fl-pax .tb-tag{height:24px;font-size:12px}
 .fl-note{margin:-12px 0 20px;font-size:14px}
 
+.ef-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:2px solid var(--ink);border-radius:999px;cursor:pointer;font-weight:700}
+.ef-chip input{width:18px;height:18px;accent-color:var(--rosso)}
+.ef-chip:has(input:checked){background:var(--ink);color:var(--snow)}
+
 </style>
 </head>
 <body>
@@ -1217,7 +1221,7 @@ function renderSplit(){
   </div>
   <div><div style="display:flex;justify-content:space-between;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:12px"><div><div class="tb-eyebrow">Expenses · 明細</div><h2 class="tb-h-tc" style="font-size:28px;margin-top:4px">共 ${S.expenses.length} 筆</h2></div><span class="kv-mono">原幣 / 台幣</span></div>
    ${S.expenses.slice().reverse().map(e=>{ const sp=(e.split||[]); return `<div class="tb-split-row"><div><div class="kv-mono">${esc(e.date||'')}</div><b style="font-size:17px">${esc(e.item)}</b><div class="tb-hint">${esc(e.payer)} 先付・${sp.length===cfg.members.length?'全員 '+sp.length+' 人分':esc(sp.join('、'))+' 分'}${e.cur==='KRW'&&e.rate?` · 匯率 ${esc(e.rate)}`:''}</div></div>
-     <div style="display:flex;gap:12px;align-items:center"><div class="tb-split-amt">${e.cur==='TWD'?'NT$':'₩'}${fmtN(e.amount)}<small>${e.cur==='TWD'?'TWD':'≈ NT$'+fmtN(toTwd(e,cfg.rate))}</small></div>${ed?`<button class="tb-arrowbox" data-act="spdel" data-id="${esc(e.id)}" aria-label="刪除這筆" style="background:transparent;cursor:pointer">×</button>`:''}</div></div>`;}).join('') || '<div class="empty" style="margin-top:16px">還沒有帳目</div>'}</div>
+     <div style="display:flex;gap:12px;align-items:center"><div class="tb-split-amt">${e.cur==='TWD'?'NT$':'₩'}${fmtN(e.amount)}<small>${e.cur==='TWD'?'TWD':'≈ NT$'+fmtN(toTwd(e,cfg.rate))}</small></div>${ed?`<button class="tb-arrowbox" data-act="spedit" data-id="${esc(e.id)}" aria-label="修改這筆" title="修改" style="background:transparent;cursor:pointer;font-size:15px">✎</button><button class="tb-arrowbox" data-act="spdel" data-id="${esc(e.id)}" aria-label="刪除這筆" title="刪除" style="background:transparent;cursor:pointer">×</button>`:''}</div></div>`;}).join('') || '<div class="empty" style="margin-top:16px">還沒有帳目</div>'}</div>
   <div style="display:grid;gap:20px">
    <div class="tb-block tb-block-rosso" style="padding:28px"><div class="tb-eyebrow">Grand total · 總計（新台幣）</div><div class="tb-poster" style="font-size:clamp(48px,5vw,72px);margin-top:8px">NT$${fmtN(total)}</div><div style="font-weight:700;margin-top:6px">平均每人 NT$${fmtN(total/(cfg.members.length||1))}</div></div>
    <div class="tb-card" style="padding:24px"><div class="tb-eyebrow">Balance · 每人收支</div>
@@ -1239,6 +1243,34 @@ async function splitAddExpense(){
   try { await write(tp('expenses', slug()), {item:f.item.trim(), amount:amt, cur:f.cur, payer:f.payer, split:f.split.slice(), rate:f.cur==='KRW'?cfg.rate:null, date:mdDot(today).replace('.','/'), createdAt:new Date().toISOString()});
     f.item=''; f.amount=''; toast('已加入帳目'); } catch(e){}
   f.busy = false; render();
+}
+
+/* ---- 修改帳目 ---- */
+function expenseEditForm(id){
+  const e = S.expenses.find(x=>String(x.id)===String(id)); if (!e) return;
+  const cfg = splitCfg(), people = [...new Set(cfg.members.concat(e.split||[], e.payer?[e.payer]:[]))];
+  modal('✎ 修改帳目', `<form id="ef">
+   <label class="f"><span>項目</span><input class="in" name="item" required maxlength="60" value="${esc(e.item)}"></label>
+   <div class="row" style="gap:10px;align-items:flex-end"><label class="f" style="flex:2"><span>金額</span><input class="in" name="amount" inputmode="decimal" required value="${esc(e.amount)}"></label>
+   <label class="f" style="flex:1"><span>幣別</span><select class="in" name="cur"><option value="KRW" ${e.cur!=='TWD'?'selected':''}>韓元 KRW</option><option value="TWD" ${e.cur==='TWD'?'selected':''}>新台幣 TWD</option></select></label></div>
+   <label class="f"><span>誰先付</span><select class="in" name="payer">${people.map(p=>`<option value="${esc(p)}" ${p===e.payer?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+   <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:700;font-size:14px;margin-bottom:8px">分帳人</legend><div class="row" style="gap:8px;flex-wrap:wrap">${people.map(p=>`<label class="ef-chip"><input type="checkbox" name="split" value="${esc(p)}" ${(e.split||[]).includes(p)?'checked':''}><span>${esc(p)}</span></label>`).join('')}</div></fieldset>
+   <label class="f"><span>日期</span><input class="in" name="date" maxlength="10" placeholder="例如 12/30" value="${esc(e.date||'')}"></label>
+   <div class="tb-hint" style="margin:-4px 0 12px">韓元帳目會沿用記帳當時的匯率${e.rate?`（${esc(e.rate)}）`:''}；原本是台幣改成韓元時，會用目前的匯率。</div>
+   <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn" data-act="mclose">取消</button><button class="btn pri" id="efsave">儲存修改</button></div></form>`);
+  $('#ef').addEventListener('submit', async ev => {
+    ev.preventDefault(); const fd = new FormData(ev.target);
+    const v = {item: String(fd.get('item')||'').trim(), amount: Number(String(fd.get('amount')||'').replace(/,/g,'')), cur: fd.get('cur')==='TWD'?'TWD':'KRW', payer: String(fd.get('payer')||''), split: fd.getAll('split').map(String), date: String(fd.get('date')||'').trim()};
+    if (!v.item || !(v.amount>0) || !v.payer || !v.split.length) return toast('請填寫項目、金額、付款人，並至少選一位分帳人');
+    const rate = v.cur==='KRW' ? (Number(e.rate)||cfg.rate) : null;
+    if (v.cur==='KRW' && !rate) return toast('請先設定匯率');
+    const b = $('#efsave'); b.disabled = true; b.innerHTML = '<span class="spin"></span> 儲存中';
+    try {
+      if (isWeb()) await webDo('editExpense', {id:e.id, ...v}, '已修改，旅伴會同步看到');
+      else { await write(tp('expenses', e.id), {...v, rate}, 'update'); toast('已修改，旅伴會同步看到'); }
+      closeModal();
+    } catch(err){ b.disabled = false; b.textContent = '儲存修改'; if (!isWeb() && err && err.userMsg) toast(err.userMsg); }
+  });
 }
 
 /* ============ SOUVENIR ============ */
@@ -1347,6 +1379,7 @@ document.addEventListener('click', async e => {
     case 'sppay': S.sp.payer = k; render(); break;
     case 'spsplit': { const s = S.sp.split; S.sp.split = s.includes(k) ? s.filter(x=>x!==k) : s.concat([k]); render(); break; }
     case 'spsave': splitAddExpense(); break;
+    case 'spedit': expenseEditForm(el.dataset.id); break;
     case 'spdel': confirmDelete('確定刪除這筆帳目？刪除後所有旅伴都會看不到這筆紀錄，無法復原。', ()=>write(tp('expenses',id),null,'delete')); break;
     case 'pdf': exportPdf(); break;
     case 'mclose': closeModal(); break;
