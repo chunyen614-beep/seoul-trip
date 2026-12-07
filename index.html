@@ -1383,7 +1383,7 @@ async function api(action, payload){
 }
 function applyWebState(j){
   if (j.split) S.webSplit = j.split;
-  if (j.expenses) S.expenses = j.expenses.slice().sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
+  if (j.expenses) S.expenses = j.expenses.map(e=>{ const d = String(e.date||''); if (/GMT|\d{4}-\d{2}-\d{2}T/.test(d)) { const x = new Date(d); if (!isNaN(x)) return {...e, date: (x.getMonth()+1)+'/'+x.getDate()}; } return e; }).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
   if ('ai' in j) S.webAI = j.ai;
   if ('pinSet' in j) S.webPinSet = j.pinSet;
   if (j.nearby) { const nj = JSON.stringify(j.nearby); if (nj !== S._nbJson) { S._nbJson = nj; S.nbOver = j.nearby; applyNbOver(); S._nbChanged = true; } }
