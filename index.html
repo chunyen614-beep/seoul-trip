@@ -1182,7 +1182,7 @@ async function nearbyAI(){
 }
 
 /* ============ SPLIT ============ */
-function splitCfg(){ const sp = (isWeb() ? S.webSplit : S.trip.split)||{}; return {members: sp.members||[], rate: Number(sp.rate)||0, rateDate: sp.rateDate||''}; }
+function splitCfg(){ const sp = (isWeb() ? S.webSplit : S.trip.split)||{}; return {members: sp.members||[], rate: Number(sp.rate)||0, rateDate: sp.rateDate||'', rateAuto: !!sp.rateAuto, botSell: Number(sp.botSell)||0}; }
 function toTwd(e, rate){ const r = Number(e.rate)||rate||0; return e.cur==='TWD' ? Number(e.amount) : (r ? Number(e.amount)/r : 0); }
 function splitCalc(){
   const cfg = splitCfg(), bal = {}; cfg.members.forEach(m=>bal[m]={paid:0,owe:0}); let total = 0;
@@ -1209,7 +1209,8 @@ function renderSplit(){
     ${ed?`<div style="display:flex;gap:8px;margin-top:14px"><input class="tb-input" id="spnew" placeholder="新增旅伴名字" value="${esc(f.newMember)}" style="height:40px"><button class="tb-btn tb-btn-sm" data-act="spadd">新增</button></div>`:''}</div>
    <div class="tb-block tb-block-meadow" style="padding:24px"><div class="tb-eyebrow">Exchange rate · 今日匯率</div>
     <div style="display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:700;flex-wrap:wrap">1 TWD = ${ed?`<input class="tb-input" id="sprate" value="${esc(cfg.rate||'')}" inputmode="decimal" placeholder="例如 45" style="width:110px;height:40px;font-weight:700"><button class="tb-btn tb-btn-sm" data-act="sprate">更新</button>`:`<b>${esc(cfg.rate||'—')}</b>`} KRW</div>
-    <div style="font-size:13px;margin-top:8px">${cfg.rate?`1 KRW ≈ NT$${(1/cfg.rate).toFixed(4)}・${esc(cfg.rateDate||'')} 設定`:'尚未設定匯率'}。新增的帳目會記下當時的匯率。</div>
+    <div style="font-size:13px;margin-top:8px">${cfg.rate?`1 KRW ≈ NT$${(1/cfg.rate).toFixed(4)}・${esc(cfg.rateDate||'')}${/台銀/.test(cfg.rateDate||'')?'':' 設定'}`:'尚未設定匯率'}。新增的帳目會記下當時的匯率。</div>
+    ${isWeb()&&ed?`<div style="font-size:13px;margin-top:10px;padding-top:10px;border-top:1.5px solid currentColor">${cfg.rateAuto?`<b>● 每天自動抓台灣銀行牌告</b>（韓元現金賣出${cfg.botSell?` ${cfg.botSell}`:''}）`:'目前用手動輸入的匯率，不會自動更新'}<div class="tb-row" style="gap:8px;margin-top:8px"><button class="tb-btn tb-btn-sm" data-act="spbot">${cfg.rateAuto?'立即更新台銀匯率':'改回自動（台銀牌告）'}</button></div></div>`:''}
     <a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener" class="tb-mono" style="font-size:11px;color:inherit">台灣銀行牌告匯率 ↗</a></div>
    ${ed?`<div class="tb-card" style="padding:28px"><div class="tb-eyebrow">New expense · 新增一筆</div>
     <label class="tb-field" style="margin-top:14px"><span>項目 <em>Item</em></span><input class="tb-input" id="spitem" placeholder="例如：明洞餃子午餐" value="${esc(f.item)}"></label>
@@ -1447,6 +1448,7 @@ const WEB_ACTS = {
   sprm: el => { const k = el.dataset.k; confirmBox(`從分帳名單移除「${k}」？`, async()=>{ try { await webDo('removeMember', {name:k}); if (S.sp.split) S.sp.split = S.sp.split.filter(x=>x!==k); } catch(_){} }); },
   sprate: async () => { const v = Number(($('#sprate')||{}).value); if (!(v>0)) return toast('請輸入正確的匯率');
     try { await webDo('setRate', {rate:v, rateDate: mdDot(todayIn('Asia/Taipei')).replace('.','/')}, '匯率已更新'); } catch(_){} },
+  spbot: async () => { try { await webDo('botRate', {}, '已更新為台灣銀行牌告匯率'); } catch(_){} },
   spsave: async () => {
     const f = S.sp, cfg = splitCfg(), amt = Number(String(f.amount).replace(/,/g,''));
     if (!cfg.members.length) return toast('請先新增旅伴');
